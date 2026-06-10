@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "request": {
+      "title": "CustomerRequest",
+      "description": "AC service booking and customer request records",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "fullName": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "acBrand": { "type": "string" },
+        "acType": { "type": "string" },
+        "serviceNeeded": { "type": "string" },
+        "complaint": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "Completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "technicianAssigned": { "type": "string" },
+        "notes": { "type": "string" },
+        "utrNumber": { "type": "string" },
+        "paymentStatus": { "type": "string", "enum": ["Unpaid", "Awaiting Verification", "Paid"] },
+        "collectedAmount": { "type": "number" },
+        "materialsUsed": { "type": "string" },
+        "city": { "type": "string" },
+        "bookingChargePaid": { "type": "number" },
+        "bookingStatus": { "type": "string", "enum": ["Booking Received", "Technician Assigned", "Technician On The Way", "Work Started", "Work Completed", "Cancelled"] },
+        "bookingId": { "type": "string" },
+        "paymentReceiptImage": { "type": "string" }
+      },
+      "required": ["id", "fullName", "phoneNumber", "address", "acBrand", "acType", "serviceNeeded", "status", "createdAt"]
+    },
+    "invoice": {
+      "title": "Invoice",
+      "description": "Generated invoices for AC customer requests",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "requestId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "acBrand": { "type": "string" },
+        "acType": { "type": "string" },
+        "modelNumber": { "type": "string" },
+        "items": { "type": "array" },
+        "serviceTotal": { "type": "number" },
+        "partsTotal": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "taxRate": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "grandTotal": { "type": "number" },
+        "status": { "type": "string", "enum": ["Unpaid", "Partially Paid", "Paid"] },
+        "paymentMethod": { "type": "string" },
+        "technicianName": { "type": "string" },
+        "date": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "warrantyExpiry": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "required": ["id", "customerName", "phoneNumber", "address", "acBrand", "acType", "items", "serviceTotal", "partsTotal", "subtotal", "taxRate", "taxAmount", "grandTotal", "status", "technicianName", "date"]
+    }
+  },
+  "firestore": {
+    "/requests/{requestId}": {
+      "schema": "request",
+      "description": "Customer bookings and support/service tickets"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": "invoice",
+      "description": "Invoices generated for AC servicing"
+    }
+  }
+}

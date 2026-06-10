@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default-deny catch-all rule
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper: Is the user a logged-in Administrator?
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.email == 'pratikhota206@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Helper: Validates basic ID strings of paths to prevent path traversal/injection
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Helper: Validates if a value is numeric (integer or float)
+    function isNum(val) {
+      return val is int || val is float;
+    }
+
+    // Helper: Enforcing strict value and type checking for the Request schema
+    function isValidRequest(data) {
+      return data.id is string && data.id.size() <= 128 &&
+        data.fullName is string && data.fullName.size() <= 100 &&
+        data.phoneNumber is string && data.phoneNumber.size() <= 20 &&
+        data.address is string && data.address.size() <= 300 &&
+        data.acBrand is string && data.acBrand.size() <= 50 &&
+        data.acType is string && data.acType.size() <= 50 &&
+        data.serviceNeeded is string && data.serviceNeeded.size() <= 100 &&
+        data.status is string && (data.status == 'Pending' || data.status == 'Completed') &&
+        data.createdAt is string && data.createdAt.size() <= 50 &&
+        (!('complaint' in data) || (data.complaint is string && data.complaint.size() <= 1000)) &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 100)) &&
+        (!('bookingId' in data) || (data.bookingId is string && data.bookingId.size() <= 50)) &&
+        (!('bookingStatus' in data) || (data.bookingStatus is string && data.bookingStatus.size() <= 100)) &&
+        (!('paymentStatus' in data) || (data.paymentStatus is string && data.paymentStatus.size() <= 50)) &&
+        (!('utrNumber' in data) || (data.utrNumber is string && data.utrNumber.size() <= 50)) &&
+        (!('technicianAssigned' in data) || (data.technicianAssigned is string && data.technicianAssigned.size() <= 100)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+        (!('materialsUsed' in data) || (data.materialsUsed is string && data.materialsUsed.size() <= 1000)) &&
+        (!('collectedAmount' in data) || isNum(data.collectedAmount)) &&
+        (!('bookingChargePaid' in data) || isNum(data.bookingChargePaid)) &&
+        (!('paymentReceiptImage' in data) || (data.paymentReceiptImage is string && data.paymentReceiptImage.size() <= 1048576));
+    }
+
+    // Helper: Enforcing strict value and type checking for the Invoice schema
+    function isValidInvoice(data) {
+      return data.id is string && data.id.size() <= 50 &&
+        data.customerName is string && data.customerName.size() <= 100 &&
+        data.phoneNumber is string && data.phoneNumber.size() <= 20 &&
+        data.address is string && data.address.size() <= 300 &&
+        data.acBrand is string && data.acBrand.size() <= 50 &&
+        data.acType is string && data.acType.size() <= 50 &&
+        data.items is list && data.items.size() <= 100 &&
+        isNum(data.serviceTotal) &&
+        isNum(data.partsTotal) &&
+        isNum(data.subtotal) &&
+        (!('discount' in data) || isNum(data.discount)) &&
+        isNum(data.taxRate) &&
+        isNum(data.taxAmount) &&
+        isNum(data.grandTotal) &&
+        data.status is string && (data.status == 'Unpaid' || data.status == 'Partially Paid' || data.status == 'Paid') &&
+        data.technicianName is string && data.technicianName.size() <= 100 &&
+        data.date is string && data.date.size() <= 50 &&
+        (!('requestId' in data) || (data.requestId is string && data.requestId.size() <= 128)) &&
+        (!('modelNumber' in data) || (data.modelNumber is string && data.modelNumber.size() <= 100)) &&
+        (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 50)) &&
+        (!('warrantyExpiry' in data) || (data.warrantyExpiry is string && data.warrantyExpiry.size() <= 50)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+        (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 50));
+    }
+
+    // Requests rules logic bounds
+    match /requests/{requestId} {
+      // Allow any customer to create a request or view their specific booking detail
+      allow create: if isValidId(requestId) && isValidRequest(request.resource.data);
+      allow get: if isValidId(requestId);
+      
+      // Customers can update their own booking to submit a UTR reference number or payment status
+      allow update: if isValidId(requestId) && isValidRequest(request.resource.data) && (
+        isAdmin() || (
+          // Allow customer to update ONLY status / payment details
+          request.resource.data.fullName == resource.data.fullName &&
+          request.resource.data.phoneNumber == resource.data.phoneNumber &&
+          request.resource.data.address == resource.data.address &&
+          request.resource.data.acBrand == resource.data.acBrand &&
+          request.resource.data.acType == resource.data.acType &&
+          request.resource.data.serviceNeeded == resource.data.serviceNeeded
+        )
+      );
+
+      // Only administrators can list all requests or delete bookings
+      allow list, delete: if isAdmin();
+    }
+
+    // Invoices rules logic bounds
+    match /invoices/{invoiceId} {
+      // Customers can retrieve their specific invoice by direct path if needed, but admins have full control
+      allow get: if isValidId(invoiceId);
+      allow list, create, update, delete: if isAdmin() && (!request.resource.data.keys().size() > 0 || isValidInvoice(request.resource.data));
+    }
+
+    // Admin authorization metadata collection limits
+    match /admins/{adminId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin(); // Only admins can add other admins
+    }
+  }
+}
