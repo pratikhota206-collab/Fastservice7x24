@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fastservice7x24.netlify.app/sitemap.xml
